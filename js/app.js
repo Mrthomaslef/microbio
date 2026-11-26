@@ -97,13 +97,11 @@
     if (view === "atbg") bindAtbg();
   }
 
-  /* Affiche les derniers jours, en alignant une colonne entière contre la 1re colonne fixe */
+  /* Affiche les derniers jours (colonne la plus récente collée à droite) */
   function alignLastDays() {
     const g = $(".grid-wrap"); if (!g) return;
     const max = g.scrollWidth - g.clientWidth; if (max <= 0) return;
-    const rowW = $(".pc thead th.rowh").offsetWidth;
-    const lefts = $$(".pc thead th:not(.rowh)").map(th => th.offsetLeft - rowW).filter(x => x <= max);
-    g.scrollLeft = lefts.length ? Math.max(...lefts) : max;
+    g.scrollLeft = max; // le jour le plus récent est toujours entièrement visible
   }
 
   /* ---------- 1. Pancarte ---------- */
@@ -306,7 +304,7 @@
       return { ...p, y: lg };
     })]).filter(([, p]) => p.length);
     if (!series.length) return `<div class="panel empty">Aucune PCR quantitative sur cette période.</div>`;
-    const colors = ["#d92d20", "#2f6fca", "#0f766e", "#b45309", "#7c3aed", "#db2777", "#475569"];
+    const colors = ["var(--pos)", "var(--info)", "var(--brand)", "var(--run)", "var(--ok)", "#c084fc", "#f472b6"];
     const all = series.flatMap(([, p]) => p);
     const t0 = Math.min(...all.map(p => +day0(p.date))), t1 = Math.max(...all.map(p => +day0(p.date))) || t0 + DAY;
     const ymax = Math.ceil(Math.max(4, ...all.map(p => p.y)) + .3), ymin = Math.max(0, Math.floor(Math.min(...all.map(p => p.y)) - .5));
@@ -320,8 +318,8 @@
     ticks.filter((_, i) => i % step === 0).forEach(tk => g += `<text x="${X(new Date(tk))}" y="${H - 12}" text-anchor="middle">${fDs(new Date(tk))}</text>`);
     series.forEach(([, pts], si) => {
       const c = colors[si % colors.length];
-      g += `<polyline fill="none" stroke="${c}" stroke-width="2.2" points="${pts.map(p => `${X(p.date)},${Y(p.y)}`).join(" ")}"/>`;
-      pts.forEach(p => g += `<circle cx="${X(p.date)}" cy="${Y(p.y)}" r="5" fill="${p.bound ? "var(--card)" : c}" stroke="${c}" stroke-width="2"><title>${fD(p.date)} : ${p.raw} ${p.unit}</title></circle>`);
+      g += `<polyline fill="none" style="stroke:${c}" stroke-width="2.4" points="${pts.map(p => `${X(p.date)},${Y(p.y)}`).join(" ")}"/>`;
+      pts.forEach(p => g += `<circle cx="${X(p.date)}" cy="${Y(p.y)}" r="5.5" style="fill:${p.bound ? "var(--card)" : c};stroke:${c}" stroke-width="2"><title>${fD(p.date)} : ${p.raw} ${p.unit}</title></circle>`);
     });
     return `<div class="panel"><p class="note">Échelle log₁₀. Point creux = sous le seuil de quantification (valeur « &lt; »). Les valeurs exactes sont listées sous le graphique.</p>
       <div style="overflow-x:auto"><svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Charges virales">${g}</svg></div>
