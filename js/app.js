@@ -100,9 +100,18 @@
   /* Affiche les derniers jours (colonne la plus récente collée à droite) */
   function alignLastDays() {
     const g = $(".grid-wrap"); if (!g) return;
-    const max = g.scrollWidth - g.clientWidth; if (max <= 0) return;
-    g.scrollLeft = max; // le jour le plus récent est toujours entièrement visible
+    g.style.removeProperty("--dayw");
+    if (g.scrollWidth <= g.clientWidth) return;
+    // Quand le tableau déborde : largeur de colonne ajustée pour n'afficher que des jours ENTIERS
+    // (jamais un chiffre coupé, ex. « 28 » au lieu de « 128 »), puis on colle le jour le plus récent à droite.
+    const minW = matchMedia("(max-width: 640px)").matches ? 70 : 110;
+    const avail = g.clientWidth - $(".pc thead th.rowh").offsetWidth;
+    const n = Math.max(1, Math.floor(avail / minW));
+    g.style.setProperty("--dayw", Math.floor(avail / n) + "px");
+    g.scrollLeft = g.scrollWidth - g.clientWidth;
   }
+
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (view === "pancarte") alignLastDays(); }, 150); });
 
   /* ---------- 1. Pancarte ---------- */
   function pancarte() {

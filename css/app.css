@@ -87,7 +87,7 @@ textarea#raw:focus { outline: none; border-color: var(--brand); }
   max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
 table.pc { border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .pc th, .pc td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; text-align: center; white-space: nowrap; }
-.pc thead th { position: sticky; top: 0; z-index: 3; background: var(--card); font-weight: 700; padding: 6px 4px; min-width: 76px; width: 92px;
+.pc thead th { position: sticky; top: 0; z-index: 3; background: var(--card); font-weight: 700; padding: 6px 4px; min-width: var(--dayw, 76px); width: var(--dayw, 92px);
   box-shadow: 0 1px 0 var(--line); }
 .pc thead th .wd { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
 .pc thead th.today { background: var(--brand-soft); color: var(--brand); }
@@ -218,7 +218,7 @@ details.raw pre { font-size: 11.5px; background: var(--soft); padding: 8px; bord
 }
 /* ---------- Bureau : colonnes compactes ---------- */
 @media (min-width: 1100px) {
-  .pc thead th:not(.rowh) { width: 124px; min-width: 110px; }
+  .pc thead th:not(.rowh) { width: var(--dayw, 124px); min-width: var(--dayw, 110px); max-width: var(--dayw, none); }
 }
 /* ---------- Téléphone ---------- */
 @media (max-width: 640px) {
@@ -241,7 +241,7 @@ details.raw pre { font-size: 11.5px; background: var(--soft); padding: 8px; bord
   .grid-wrap { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
   table.pc { font-size: 14.5px; }
   .pc .rowh { width: 124px; min-width: 124px; font-size: 13px; padding: 6px 8px; }
-  .pc thead th:not(.rowh) { min-width: 70px; width: 74px; }
+  .pc thead th:not(.rowh) { min-width: var(--dayw, 70px); width: var(--dayw, 74px); max-width: var(--dayw, none); }
   .sheet-card { top: 6vh; border-radius: 18px 18px 0 0; }
   .sheet-head { padding-top: 12px; }
 }
