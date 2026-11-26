@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1418" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Microbio" />
   <meta name="robots" content="noindex" />
@@ -11,7 +12,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/app.css?v=2" />
+  <link rel="stylesheet" href="css/app.css?v=4" />
 </head>
 <body>
   <div id="ptr" aria-hidden="true"><span>↻</span></div>
@@ -22,19 +23,21 @@
     </div>
     <div class="top-actions">
       <button id="btnDemo" class="ghost" type="button">Démo</button>
-      <button id="btnClear" class="ghost" type="button">Nouveau patient</button>
-      <a class="ghost" href="memo/">Aide-mémoire</a>
+      <button id="btnClear" class="ghost" type="button" hidden><span class="long">Nouveau patient</span><span class="short">Nouveau</span></button>
+      <a class="ghost" href="memo/" target="_blank" rel="noopener"><span class="long">Aide-mémoire</span><span class="short">Mémo</span></a>
     </div>
   </header>
 
   <main>
     <section id="input" class="panel">
       <div class="input-head">
-        <h2>1 · Coller le bilan</h2>
-        <span class="hint">Orbis → dossier du patient → résultats (vue <b>Standard</b> pour avoir aussi la biologie) → tout sélectionner → copier → coller ici.</span>
+        <h2>Coller le bilan du patient</h2>
+        <span class="hint">Dans Orbis : résultats du patient en vue <b>Standard</b> → tout sélectionner → copier → coller ci-dessous.</span>
       </div>
-      <textarea id="raw" spellcheck="false" placeholder="Collez ici l'export Orbis (Cmd/Ctrl + V). L'analyse est immédiate."></textarea>
+      <textarea id="raw" spellcheck="false" placeholder="Touchez ici puis « Coller » (sur ordinateur : Cmd + V ou Ctrl + V). La pancarte s'affiche aussitôt."></textarea>
+      <div class="cta"><button id="btnDemo2" class="ghost" type="button">👀 Voir un exemple (patient fictif)</button></div>
       <div id="summary" class="summary"></div>
+      <button id="btnEdit" class="ghost" type="button">✏️ <span class="long">Modifier le bilan</span><span class="short">Modifier</span></button>
       <p class="privacy">🔒 Tout reste sur cet appareil : rien n'est envoyé sur internet ni enregistré. Le texte collé est effacé à la fermeture de l'onglet.</p>
     </section>
 
@@ -45,14 +48,15 @@
           <div class="seg" id="winSeg">
             <button data-win="all" class="on">Tout</button><button data-win="7">7 j</button><button data-win="14">14 j</button><button data-win="30">30 j</button><button data-win="stay" title="Depuis la dernière interruption de plus de 3 semaines sans prélèvement">Séjour</button>
           </div>
-          <label class="dates"><input type="date" id="dFrom" /> → <input type="date" id="dTo" /></label>
+          <label class="dates"><input type="date" id="dFrom" aria-label="Du" /> → <input type="date" id="dTo" aria-label="Au" /></label>
         </div>
+        <div class="winnote" id="winNote" hidden>Le portage est calculé sur tout le dossier (la période ne s'applique pas).</div>
         <nav class="views" id="views">
-          <button data-v="pancarte" class="on">📋 Pancarte</button>
-          <button data-v="portage">🛡️ Portage BMR</button>
-          <button data-v="atbg">🧫 Antibiogrammes</button>
-          <button data-v="pcr">📈 Charges virales</button>
-          <button data-v="crh">📝 Synthèse CRH</button>
+          <button data-v="pancarte" class="on">📋 <span class="long">Pancarte</span><span class="short">Pancarte</span></button>
+          <button data-v="portage">🛡️ <span class="long">Portage BMR</span><span class="short">BMR</span></button>
+          <button data-v="atbg">🧫 <span class="long">Antibiogrammes</span><span class="short">ATBG</span></button>
+          <button data-v="pcr">📈 <span class="long">Charges virales</span><span class="short">PCR</span></button>
+          <button data-v="crh">📝 <span class="long">Synthèse CRH</span><span class="short">CRH</span></button>
         </nav>
       </div>
       <div id="view"></div>
@@ -62,15 +66,15 @@
   <div id="sheet" class="sheet" hidden>
     <div class="sheet-bg" data-close></div>
     <div class="sheet-card" role="dialog" aria-modal="true">
-      <button class="sheet-x" data-close aria-label="Fermer">✕</button>
+      <div class="sheet-head"><h2 id="sheetTitle"></h2><button class="sheet-x" data-close aria-label="Fermer">✕</button></div>
       <div id="sheetBody"></div>
     </div>
   </div>
 
   <footer class="foot">Aide à la lecture des comptes rendus : ne remplace pas le compte rendu original du laboratoire, qui fait foi. L'outil ne prescrit rien.</footer>
 
-  <script src="js/parser.js?v=2"></script>
-  <script src="data/demo.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/parser.js?v=4"></script>
+  <script src="data/demo.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

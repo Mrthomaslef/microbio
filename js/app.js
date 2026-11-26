@@ -19,6 +19,11 @@
   const abbr = sp => { const p = String(sp).split(/\s+/); return p.length >= 2 && !/spp?\.?$/.test(p[1]) ? `${p[0][0]}. ${p.slice(1).join(" ")}` : sp; };
   const STATUS_TXT = { pos: "Positif", encours: "En cours", neg: "Négatif", rendu: "Rendu", pdf: "cf. PDF Orbis", annule: "Non réalisé" };
   const RANK = { pos: 6, encours: 5, rendu: 4, pdf: 3, neg: 2, annule: 1 };
+  const SYM = { pos: "+", encours: "…", neg: "−", rendu: "i", pdf: "PDF", annule: "✕" };
+  const AST_ORDER = c => ({ R: 0, SFP: 1, I: 1, BNR: 2, ZIT: 2, S: 3 }[c] ?? 4);
+  const TODAY = dkeyNow();
+  function dkeyNow() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+  const dcls = d => [(d.getDay() === 0 || d.getDay() === 6) ? "we" : "", dkey(d) === TODAY ? "today" : ""].join(" ").trim();
 
   let data = null, view = "pancarte", winMode = "stay", from = null, to = null;
   const ui = { atbSel: null, atbDisc: false, crh: { mode: "chrono", atb: true, neg: false, port: true, bio: false } };
@@ -28,7 +33,10 @@
   let t;
   raw.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 250); });
   raw.addEventListener("paste", () => setTimeout(run, 30));
-  $("#btnDemo").addEventListener("click", () => { raw.value = window.MICROBIO_DEMO; run(); });
+  const demo = () => { raw.value = window.MICROBIO_DEMO; run(); };
+  $("#btnDemo").addEventListener("click", demo);
+  $("#btnDemo2").addEventListener("click", demo);
+  $("#btnEdit").addEventListener("click", () => { const i = $("#input"); i.classList.toggle("open"); if (i.classList.contains("open")) raw.focus(); });
   $("#btnClear").addEventListener("click", () => { raw.value = ""; try { sessionStorage.removeItem("microbio_raw"); } catch {} run(); raw.focus(); });
   try { const s = sessionStorage.getItem("microbio_raw"); if (s) raw.value = s; } catch {}
 
@@ -37,15 +45,19 @@
     try { txt ? sessionStorage.setItem("microbio_raw", txt) : sessionStorage.removeItem("microbio_raw"); } catch {}
     data = txt.trim() ? P.parse(txt) : null;
     ui.atbSel = null;
-    const ok = data && (data.exams.length || data.bio.length);
+    const ok = !!(data && (data.exams.length || data.bio.length));
+    const wasShown = !$("#results").hidden;
     $("#results").hidden = !ok;
-    $("#input").classList.toggle("compact", !!ok);
+    $("#input").classList.toggle("compact", ok);
+    $("#input").classList.remove("open");
+    $("#btnDemo").hidden = ok; $("#btnClear").hidden = !txt.trim();
     if (!txt.trim()) { $("#summary").innerHTML = ""; return; }
-    if (!ok) { $("#summary").innerHTML = `⚠️ Aucun compte rendu Orbis reconnu. Vérifiez que le copier-coller contient bien les en-têtes « Analyse ¦ Unité ¦ … ».`; return; }
+    if (!ok) { $("#summary").innerHTML = `<span class="warn">⚠️ Aucun compte rendu Orbis reconnu.</span> Vérifiez que vous avez bien copié la page des résultats (avec les colonnes « Analyse ¦ Unité ¦ … »).`; return; }
     const dates = allDates();
     if (winMode === "all" || winMode === "stay" || winMode === "custom") winMode = (dates[dates.length - 1] - dates[0]) / DAY <= 90 ? "all" : "stay";
-    $("#summary").innerHTML = `<b>${data.exams.length}</b> examens de microbiologie et <b>${data.bio.length}</b> valeurs de biologie reconnus dans <b>${data.reports.length}</b> comptes rendus · du ${fD(dates[0])} au ${fD(dates[dates.length - 1])}`;
+    $("#summary").innerHTML = `✅ <b>${data.exams.length}</b> examens microbio · <b>${data.bio.length}</b> valeurs de biologie · du ${fDs(dates[0])} au ${fD(dates[dates.length - 1])}`;
     setWin(winMode);
+    if (!wasShown) requestAnimationFrame(() => $("#input").scrollIntoView({ block: "start", behavior: "smooth" }));
   }
   const allDates = () => [...data.exams.map(e => e.date), ...data.bio.map(b => b.date)].sort((a, b) => a - b);
 
@@ -78,9 +90,20 @@
   function render() {
     if (!data) return;
     const V = { pancarte, portage, atbg, pcr, crh }[view];
+    $(".win").hidden = view === "portage"; $("#winNote").hidden = view !== "portage";
     $("#view").innerHTML = V();
+    if (view === "pancarte") alignLastDays();
     if (view === "crh") bindCrh();
     if (view === "atbg") bindAtbg();
+  }
+
+  /* Affiche les derniers jours, en alignant une colonne entière contre la 1re colonne fixe */
+  function alignLastDays() {
+    const g = $(".grid-wrap"); if (!g) return;
+    const max = g.scrollWidth - g.clientWidth; if (max <= 0) return;
+    const rowW = $(".pc thead th.rowh").offsetWidth;
+    const lefts = $$(".pc thead th:not(.rowh)").map(th => th.offsetLeft - rowW).filter(x => x <= max);
+    g.scrollLeft = lefts.length ? Math.max(...lefts) : max;
   }
 
   /* ---------- 1. Pancarte ---------- */
@@ -92,60 +115,63 @@
     const used = new Set([...exams.map(e => dkey(e.date)), ...bio.map(b => dkey(b.date))]);
     let compact = false;
     if (days.length > 45) { days = days.filter(d => used.has(dkey(d))); compact = true; }
-    const todayK = dkey(new Date());
     const head = `<tr><th class="rowh">${compact ? "Jours avec résultats" : ""}</th>${days.map((d, i) => {
-      const we = d.getDay() === 0 || d.getDay() === 6;
-      return `<th class="${we ? "we" : ""} ${dkey(d) === todayK ? "today" : ""}">${fDs(d)}<span class="wd">${d.toLocaleDateString("fr-FR", { weekday: "short" })}${compact ? "" : " · J" + (i + 1)}</span></th>`;
+      return `<th class="${dcls(d)}">${fDs(d)}<span class="wd">${d.toLocaleDateString("fr-FR", { weekday: "short" })}${compact ? "" : " · J" + (i + 1)}</span></th>`;
     }).join("")}</tr>`;
     const cols = days.length + 1;
+    const grp = (t, big) => `<tr class="grp${big ? " big" : ""}"><td colspan="${cols}"><span class="grp-lbl">${esc(t)}</span></td></tr>`;
     let body = "";
     // Biologie
     const defs = data.BIO.filter(b => bio.some(x => x.k === b.k));
     const atbKeys = [...new Set(bio.filter(b => b.k.startsWith("atb:")).map(b => b.k))];
     if (defs.length || atbKeys.length) {
-      body += `<tr class="grp big"><td class="grp-title" colspan="${cols}">Biologie</td></tr>`;
+      body += grp("Biologie", true);
       let g = "";
       for (const def of defs) {
-        if (def.g !== g) { g = def.g; body += `<tr class="grp"><td colspan="${cols}">${esc(g)}</td></tr>`; }
+        if (def.g !== g) { g = def.g; body += grp(g); }
         const pts = bio.filter(b => b.k === def.k);
         const unit = pts[0].unit || def.u;
         body += `<tr><td class="rowh">${esc(def.l)}<small>${esc(unit)}${def.agg ? ` · ${def.agg === "max" ? "max du jour" : "min du jour"}` : ""}${def.calc ? " · calculé" : ""}</small></td>`;
         for (const d of days) body += bioCell(pts.filter(p => dkey(p.date) === dkey(d)), def, d);
         body += `</tr>`;
       }
-      if (atbKeys.length) body += `<tr class="grp"><td colspan="${cols}">Dosages d'antibiotiques</td></tr>`;
+      if (atbKeys.length) body += grp("Dosages d'antibiotiques");
       for (const k of atbKeys) {
         const pts = bio.filter(b => b.k === k);
         body += `<tr><td class="rowh">${esc(pts[0].atb)}<small>${esc(pts[0].unit || "mg/L")}</small></td>`;
         for (const d of days) {
           const ps = pts.filter(p => dkey(p.date) === dkey(d));
-          if (!ps.length) { body += `<td class="c empty"></td>`; continue; }
+          if (!ps.length) { body += `<td class="c empty ${dcls(d)}"></td>`; continue; }
           const p = ps[ps.length - 1];
-          body += `<td class="c" data-bio="${dkey(d)}" data-k="${esc(k)}"><span class="val">${nf(p.v)}${ps.length > 1 ? `<span class="n">×${ps.length}</span>` : ""}</span>${p.poso ? `<span class="sub">${esc(p.poso)}</span>` : ""}</td>`;
+          body += `<td class="c ${dcls(d)}" data-bio="${dkey(d)}" data-k="${esc(k)}"><span class="val">${nf(p.v)}${ps.length > 1 ? `<span class="n">×${ps.length}</span>` : ""}</span>${p.poso ? `<span class="sub">${esc(p.poso)}</span>` : ""}</td>`;
         }
         body += `</tr>`;
       }
     }
     // Microbiologie
     if (exams.length) {
-      body += `<tr class="grp big"><td class="grp-title" colspan="${cols}">Microbiologie</td></tr>`;
+      body += grp("Microbiologie", true);
       data.FAM.forEach((fam, fi) => {
         const ex = exams.filter(e => e.fam === fi);
         if (!ex.length) return;
-        body += `<tr class="grp"><td colspan="${cols}">${esc(fam)}</td></tr>`;
+        body += grp(fam);
         const types = [...new Set(ex.map(e => e.type))];
         for (const ty of types) {
           const list = ex.filter(e => e.type === ty);
           body += `<tr><td class="rowh">${esc(ty)}<small>${list.length} examen${list.length > 1 ? "s" : ""}</small></td>`;
           for (const d of days) {
             const es = list.filter(e => dkey(e.date) === dkey(d));
-            if (!es.length) { body += `<td class="c empty"></td>`; continue; }
+            if (!es.length) { body += `<td class="c empty ${dcls(d)}"></td>`; continue; }
             const st = es.reduce((a, e) => RANK[e.status] > RANK[a] ? e.status : a, "annule");
             const npos = es.filter(e => e.status === "pos").length;
-            const label = es.length > 1 ? (st === "pos" ? `${npos}/${es.length}` : es.length) : (st === "pos" ? "+" : st === "encours" ? "…" : st === "pdf" ? "PDF" : st === "annule" ? "✕" : st === "rendu" ? "i" : "−");
-            const germs = [...new Set(es.flatMap(e => e.isolates.filter(i => !/flore/i.test(i.species)).map(i => abbr(i.species) + (i.carba.length ? " " + i.carba[0] : i.mech.some(m => /BLSE/i.test(m)) ? " BLSE" : /aureus/.test(i.species) && i.mech.some(m => /SARM|PLP2a/i.test(m)) ? " SARM" : ""))))];
-            const posTxt = !germs.length && st === "pos" ? es.flatMap(e => e.results.filter(r => r.pos).map(r => r.label)).slice(0, 1).map(abbrLabel) : [];
-            body += `<td class="c" data-ex="${esc(es.map(e => e.num + "|" + e.type).join(","))}" title="${esc(es.map(e => `${fT(e.date)} — ${STATUS_TXT[e.status]}`).join("\n"))}"><span class="dot ${st}">${label}</span>${[...germs, ...posTxt].slice(0, 2).map(g => `<span class="germ">${esc(g)}</span>`).join("")}</td>`;
+            const sym = SYM[st];
+            const label = es.length > 1 ? (st === "pos" ? `+ ${npos}/${es.length}` : `${sym} ${es.length}`) : sym;
+            const germs = [...new Map(es.flatMap(e => e.isolates.filter(i => !/flore/i.test(i.species)).map(i => {
+              const tag = i.carba.length ? i.carba[0] : i.mech.some(m => /BLSE/i.test(m)) ? "BLSE" : /aureus/.test(i.species) && i.mech.some(m => /SARM|PLP2a/i.test(m)) ? "SARM" : "";
+              return [abbr(i.species) + tag, `<em>${esc(abbr(i.species))}</em>${tag ? " " + esc(tag) : ""}`];
+            }))).values()];
+            const posTxt = !germs.length && st === "pos" ? es.flatMap(e => e.results.filter(r => r.pos).map(r => esc(abbrLabel(r.label)))).slice(0, 1) : [];
+            body += `<td class="c ${dcls(d)}" data-ex="${esc(es.map(e => e.num + "|" + e.type).join(","))}" aria-label="${esc(ty + " " + fD(d) + " : " + STATUS_TXT[st])}"><span class="dot ${st}">${label}</span>${[...germs, ...posTxt].slice(0, 2).map(g => `<span class="germ">${g}</span>`).join("")}</td>`;
           }
           body += `</tr>`;
         }
@@ -154,51 +180,52 @@
     return `<div class="grid-wrap"><table class="pc"><thead>${head}</thead><tbody>${body}</tbody></table></div>
       <div class="legend">
         <span><i class="dot pos">+</i> Positif</span><span><i class="dot encours">…</i> En cours</span><span><i class="dot neg">−</i> Négatif</span>
-        <span><i class="dot rendu">i</i> Rendu (à lire)</span><span><i class="dot pdf">PDF</i> Résultat dans le PDF Orbis</span><span><i class="dot annule">✕</i> Non réalisé</span>
-        <span><b class="val hi">rouge</b> / <b class="val lo">bleu</b> : au-dessus / en dessous des normes du laboratoire</span>
-        <span>Touchez une case pour le détail.</span>
+        <span><i class="dot rendu">i</i> Rendu (à lire)</span><span><i class="dot pdf">PDF</i> Dans le PDF Orbis</span><span><i class="dot annule">✕</i> Non réalisé</span>
+        <span><b class="val hi">12</b><b class="val lo">3</b>&nbsp;au-dessus / en dessous des normes du labo</span>
+        <span>👆 Touchez une case pour le détail.</span>
       </div>`;
   }
   const abbrLabel = l => l.replace(/Virus respiratoire syncytial/i, "VRS").replace(/^Recherche (de l'|d')?/i, "").slice(0, 16);
   function bioCell(ps, def, d) {
-    if (!ps.length) return `<td class="c empty"></td>`;
+    if (!ps.length) return `<td class="c empty ${dcls(d)}"></td>`;
     let p = ps[ps.length - 1];
     if (def.agg === "max") p = ps.reduce((a, b) => b.v > a.v ? b : a);
     if (def.agg === "min") p = ps.reduce((a, b) => b.v < a.v ? b : a);
     let cls = p.flag === "+" ? "hi" : p.flag === "-" ? "lo" : "";
     if (def.k === "temp" && !p.flag) cls = p.v >= 38 ? "hi" : p.v < 36 ? "lo" : "";
-    return `<td class="c" data-bio="${dkey(d)}" data-k="${def.k}"><span class="val ${cls}">${nf(p.v, def.k)}${ps.length > 1 ? `<span class="n">×${ps.length}</span>` : ""}</span></td>`;
+    return `<td class="c ${dcls(d)}" data-bio="${dkey(d)}" data-k="${def.k}"><span class="val ${cls}">${nf(p.v, def.k)}${ps.length > 1 ? `<span class="n">×${ps.length}</span>` : ""}</span></td>`;
   }
 
   /* ---------- Fiches détail ---------- */
   const sheet = $("#sheet");
-  const openSheet = html => { $("#sheetBody").innerHTML = html; sheet.hidden = false; $(".sheet-card").scrollTop = 0; };
-  sheet.addEventListener("click", e => { if (e.target.closest("[data-close]")) sheet.hidden = true; });
-  addEventListener("keydown", e => { if (e.key === "Escape") sheet.hidden = true; });
+  const openSheet = (title, html) => { $("#sheetTitle").textContent = title; $("#sheetBody").innerHTML = html; sheet.hidden = false; document.body.classList.add("locked"); $(".sheet-card").scrollTop = 0; };
+  const closeSheet = () => { sheet.hidden = true; document.body.classList.remove("locked"); };
+  sheet.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(); });
+  addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
 
   $("#view").addEventListener("click", e => {
     const c = e.target.closest("td[data-ex]");
     if (c) {
       const keys = c.dataset.ex.split(",");
       const exs = data.exams.filter(x => keys.includes(x.num + "|" + x.type));
-      openSheet(`<h2>${esc(exs[0].type)} — ${fD(exs[0].date)}</h2>` + exs.map(exHtml).join(""));
+      openSheet(`${exs[0].type} — ${fD(exs[0].date)}`, exs.map(exHtml).join(""));
       return;
     }
     const b = e.target.closest("td[data-bio]");
-    if (b) { openSheet(bioDay(b.dataset.bio, b.dataset.k)); return; }
+    if (b) { openSheet(`Biologie du ${fD(new Date(b.dataset.bio + "T00:00"))}`, bioDay(b.dataset.bio, b.dataset.k)); return; }
     const m = e.target.closest("[data-mk]");
     if (m) {
       const mk = data.portage.find(x => x.k === m.dataset.mk);
-      openSheet(`<h2>${esc(mk.l)} — preuves</h2>` + (mk.proofs.length ? mk.proofs.map(p => `<div class="ex"><b>${fD(p.date)}</b> · ${esc(p.type)} · n° ${esc(p.num)}<br><span style="${mk.proofs.indexOf(p) < mk.proofs.length - mk.nNeg ? "color:var(--pos);font-weight:700" : ""}">${esc(p.why)}</span></div>`).join("") : `<p class="note">Jamais recherché dans ce dossier (ND). Ce n'est pas un résultat négatif.</p>`));
+      openSheet(`${mk.l} — preuves`, (mk.proofs.length ? mk.proofs.map(p => `<div class="ex"><b>${fD(p.date)}</b> · ${esc(p.type)} · n° ${esc(p.num)}<br><span style="${mk.proofs.indexOf(p) < mk.proofs.length - mk.nNeg ? "color:var(--pos);font-weight:700" : ""}">${esc(p.why)}</span></div>`).join("") : `<p class="note">Jamais recherché dans ce dossier (ND). Ce n'est pas un résultat négatif.</p>`));
     }
   });
 
   function exHtml(e) {
     const iso = e.isolates.map(i => `<div class="isobox"><span class="sp">${esc(i.species)}</span> ${esc(i.qty)}
       ${i.mech.length || i.carba.length ? `<div class="chips" style="margin-top:4px">${[...i.mech, ...i.carba].map(m => `<span class="chip">${esc(m)}</span>`).join("")}</div>` : ""}
-      ${i.ast.length ? `<div class="astgrid">${i.ast.map(a => `<span class="${esc(a.cat)}">${esc(a.cat)} · ${esc(a.atb)}${a.cmi ? ` (${esc(a.cmi)})` : ""}</span>`).join("")}</div>` : `<div class="note" style="margin:4px 0 0">Pas d'antibiogramme sur cet isolat.</div>`}</div>`).join("");
-    return `<div class="ex"><h3>${esc(e.type)}${e.site ? ` <small>(${esc(e.site)})</small>` : ""}<span class="status ${e.status}">${STATUS_TXT[e.status]}</span></h3>
-      <div class="meta">${fD(e.date)} à ${fT(e.date)} · ${esc(e.specimen || "")} · n° ${esc(e.num)}${e.partial ? " · compte rendu partiel" : ""}</div>
+      ${i.ast.length ? `<div class="astgrid">${[...i.ast].sort((a, b) => AST_ORDER(a.cat) - AST_ORDER(b.cat)).map(a => `<span class="${esc(a.cat)}">${esc(a.cat)} · ${esc(a.atb)}${a.cmi ? ` (${esc(a.cmi)})` : ""}</span>`).join("")}</div>` : `<div class="note" style="margin:4px 0 0">Pas d'antibiogramme sur cet isolat.</div>`}</div>`).join("");
+    return `<div class="ex"><h3>${fT(e.date)}${e.site ? ` <small>· ${esc(e.site)}</small>` : ""}<span class="status ${e.status}">${SYM[e.status]} ${STATUS_TXT[e.status]}</span></h3>
+      <div class="meta">${esc(e.specimen || e.type)} · n° ${esc(e.num)}${e.partial ? " · compte rendu partiel" : ""}</div>
       ${e.results.length ? `<div class="kv">${e.results.map(r => `<div class="k">${esc(r.label)}</div><div class="v ${r.pos ? "p" : ""}">${esc(r.value)}</div>`).join("")}</div>` : ""}
       ${e.pcr.length ? `<div class="kv" style="margin-top:6px">${e.pcr.map(p => `<div class="k">${esc(p.target)}</div><div class="v">${esc(p.raw)} ${esc(p.unit)}</div>`).join("")}</div>` : ""}
       ${e.conclusion ? `<p><b>Conclusion :</b> ${esc(e.conclusion)}</p>` : ""}
@@ -210,7 +237,7 @@
     const pts = data.bio.filter(b => dkey(b.date) === k);
     const d = new Date(k + "T00:00");
     const name = x => x.atb ? "Dosage " + x.atb : (data.BIO.find(b => b.k === x.k) || {}).l || x.k;
-    return `<h2>Biologie du ${fD(d)}</h2><div class="ex"><div class="kv">${pts.map(p => `<div class="k" style="${p.k === key ? "font-weight:700;color:var(--ink)" : ""}">${fT(p.date)} · ${esc(name(p))}</div>
+    return `<div class="ex"><div class="kv">${pts.map(p => `<div class="k" style="${p.k === key ? "font-weight:700;color:var(--ink)" : ""}">${fT(p.date)} · ${esc(name(p))}</div>
       <div class="v"><span class="val ${p.flag === "+" ? "hi" : p.flag === "-" ? "lo" : ""}">${esc(p.raw)}</span> ${esc(p.unit || "")}${p.ref ? ` <small class="note">(N : ${esc(p.ref)})</small>` : ""}${p.poso ? `<br><small>Posologie : ${esc(p.poso)}</small>` : ""}${p.com ? `<br><small>${esc(p.com)}</small>` : ""}</div>`).join("")}</div></div>`;
   }
 
@@ -253,7 +280,7 @@
       const cats = sel.map(i => (i.ast.find(a => a.atb === m) || {}).cat);
       const disc = new Set(cats.filter(Boolean)).size > 1;
       if (ui.atbDisc && !disc) continue;
-      if (famOf(m) !== f) { f = famOf(m); rows += `<tr class="fam"><td colspan="${sel.length + 1}">${FAMS[f][0]}</td></tr>`; }
+      if (famOf(m) !== f) { f = famOf(m); rows += `<tr class="fam"><td colspan="${sel.length + 1}"><span class="grp-lbl">${FAMS[f][0]}</span></td></tr>`; }
       rows += `<tr class="${disc ? "disc" : ""}"><td>${esc(m)}</td>${cats.map(c => `<td style="text-align:center"><span class="cat ${c || "x"}">${c || "·"}</span></td>`).join("")}</tr>`;
     }
     return `<div class="atbg-layout">
@@ -296,7 +323,7 @@
       g += `<polyline fill="none" stroke="${c}" stroke-width="2.2" points="${pts.map(p => `${X(p.date)},${Y(p.y)}`).join(" ")}"/>`;
       pts.forEach(p => g += `<circle cx="${X(p.date)}" cy="${Y(p.y)}" r="5" fill="${p.bound ? "var(--card)" : c}" stroke="${c}" stroke-width="2"><title>${fD(p.date)} : ${p.raw} ${p.unit}</title></circle>`);
     });
-    return `<div class="panel"><p class="note">Échelle log₁₀. Point creux = sous le seuil de quantification (valeur « &lt; »). Touchez un point pour la valeur.</p>
+    return `<div class="panel"><p class="note">Échelle log₁₀. Point creux = sous le seuil de quantification (valeur « &lt; »). Les valeurs exactes sont listées sous le graphique.</p>
       <div style="overflow-x:auto"><svg class="chart" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Charges virales">${g}</svg></div>
       <div class="legend">${series.map(([k], si) => `<span><i style="width:14px;height:4px;border-radius:2px;background:${colors[si % colors.length]};display:inline-block"></i>${esc(k)}</span>`).join("")}</div>
       ${series.map(([k, pts]) => `<p style="margin:10px 2px 0;font-size:13.5px"><b>${esc(k)}</b> : ${pts.map(p => `${fDs(p.date)} ${esc(p.raw)}${p.log ? " log" : " " + esc(p.unit)}`).join(" → ")}</p>`).join("")}</div>`;
@@ -421,20 +448,23 @@
     return out.join("\n");
   }
 
-  /* ---------- Pull-to-refresh (tactile + souris) ---------- */
-  const ptr = $("#ptr"); let y0 = null, dy = 0;
-  const okStart = el => !el.closest("textarea, .grid-wrap, .sheet, input, select, button, a, .isolist");
-  const start = (y, el) => { if (window.scrollY <= 0 && okStart(el)) { y0 = y; dy = 0; } };
-  const move = y => { if (y0 == null) return; dy = Math.max(0, y - y0); ptr.style.transform = `translate(-50%, ${Math.min(dy, 90) - 50}px) rotate(${dy * 3}deg)`; };
-  const end = () => { if (y0 == null) return; y0 = null;
-    if (dy > 75) { ptr.classList.add("spin"); ptr.style.transform = "translate(-50%, 20px)"; if (navigator.vibrate) navigator.vibrate(12); setTimeout(() => location.reload(), 350); }
-    else ptr.style.transform = "translate(-50%, -50px)"; };
-  addEventListener("touchstart", e => start(e.touches[0].clientY, e.target), { passive: true });
-  addEventListener("touchmove", e => move(e.touches[0].clientY), { passive: true });
-  addEventListener("touchend", end);
-  addEventListener("mousedown", e => start(e.clientY, e.target));
-  addEventListener("mousemove", e => { if (e.buttons === 1) move(e.clientY); });
-  addEventListener("mouseup", end);
+  /* ---------- Pull-to-refresh (tactile uniquement) ---------- */
+  const ptr = $("#ptr"); let y0 = null, x0 = 0, dy = 0;
+  const okStart = el => !el.closest("textarea, .grid-wrap, .sheet, input, select, button, a, label, .isolist, .toolbar, .views");
+  const reset = () => { y0 = null; ptr.style.transform = "translate(-50%, -60px)"; ptr.style.opacity = 0; };
+  addEventListener("touchstart", e => { if (window.scrollY <= 0 && okStart(e.target)) { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; } }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (y0 == null) return;
+    const t = e.touches[0]; dy = t.clientY - y0;
+    if (Math.abs(t.clientX - x0) > Math.abs(dy) || dy < 0) return reset(); // geste horizontal ou vers le haut : on annule
+    ptr.style.opacity = 1; ptr.style.transform = `translate(-50%, ${Math.min(dy, 90) - 60}px) rotate(${dy * 3}deg)`;
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (y0 == null) return;
+    if (dy > 85) { ptr.classList.add("spin"); ptr.style.transform = "translate(-50%, 20px)"; if (navigator.vibrate) navigator.vibrate(12); setTimeout(() => location.reload(), 350); y0 = null; }
+    else reset();
+  });
+  addEventListener("touchcancel", reset);
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   if (raw.value) run();
