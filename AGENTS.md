@@ -60,6 +60,11 @@ _                   ¦        ¦1.Staphylococcus aureus Présence de: [M…²   
 
 **Quand Marie signale qu'un examen est mal classé** : demande-lui le bloc concerné (anonymisé), ajoute un cas dans `classify()` ou `analyseOne()` de `js/parser.js`, puis vérifie avec la démo que rien d'autre n'a changé.
 
+### Si le projet est ouvert depuis `/Users/Shared/microbio`
+
+Cette copie partagée appartient au compte de Thomas. Si git affiche « dubious ownership », lance une seule fois :
+`git config --global --add safe.directory /Users/Shared/microbio`. Avant de modifier quoi que ce soit, fais `git pull`.
+
 ### Tester
 
 ```bash
