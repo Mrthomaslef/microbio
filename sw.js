@@ -1,6 +1,7 @@
-/* Network-first pour toujours voir les mises à jour, cache en repli hors-ligne. */
-const CACHE = "microbio-v1";
-const ASSETS = ["./", "index.html", "styles.css?v=1", "app.js?v=1", "data/embedded_data.js?v=1", "manifest.json", "assets/icon.svg", "assets/apple-touch-icon.png"];
+/* Network-first : toujours la dernière version, cache en repli hors-ligne. Aucune donnée patient n'est mise en cache. */
+const CACHE = "microbio-v2";
+const ASSETS = ["./", "index.html", "css/app.css?v=2", "js/parser.js?v=2", "js/app.js?v=2", "data/demo.js?v=2", "manifest.json", "assets/icon.svg", "assets/apple-touch-icon.png",
+  "memo/", "memo/index.html", "memo/styles.css?v=1", "memo/app.js?v=1", "memo/data/embedded_data.js?v=1"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
