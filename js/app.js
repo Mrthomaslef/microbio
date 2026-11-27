@@ -34,7 +34,6 @@
   raw.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 250); });
   raw.addEventListener("paste", () => setTimeout(run, 30));
   const demo = () => { raw.value = window.MICROBIO_DEMO; run(); };
-  $("#btnDemo").addEventListener("click", demo);
   $("#btnDemo2").addEventListener("click", demo);
   $("#btnEdit").addEventListener("click", () => { const i = $("#input"); i.classList.toggle("open"); if (i.classList.contains("open")) raw.focus(); });
   $("#btnClear").addEventListener("click", () => { raw.value = ""; try { sessionStorage.removeItem("microbio_raw"); } catch {} run(); raw.focus(); });
@@ -50,7 +49,7 @@
     $("#results").hidden = !ok;
     $("#input").classList.toggle("compact", ok);
     $("#input").classList.remove("open");
-    $("#btnDemo").hidden = ok; $("#btnClear").hidden = !txt.trim();
+    $("#btnClear").hidden = !txt.trim();
     if (!txt.trim()) { $("#summary").innerHTML = ""; return; }
     if (!ok) { $("#summary").innerHTML = `<span class="warn">⚠️ Aucun compte rendu Orbis reconnu.</span> Vérifiez que vous avez bien copié la page des résultats (avec les colonnes « Analyse ¦ Unité ¦ … »).`; return; }
     const dates = allDates();

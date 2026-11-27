@@ -1,6 +1,6 @@
 /* Network-first : toujours la dernière version, cache en repli hors-ligne. Aucune donnée patient n'est mise en cache. */
-const CACHE = "microbio-v6";
-const ASSETS = ["./", "index.html", "css/app.css?v=6", "js/parser.js?v=6", "js/app.js?v=6", "data/demo.js?v=6", "manifest.json", "assets/icon.svg", "assets/apple-touch-icon.png",
+const CACHE = "microbio-v7";
+const ASSETS = ["./", "index.html", "css/app.css?v=6", "js/parser.js?v=6", "js/app.js?v=7", "data/demo.js?v=6", "manifest.json", "assets/icon.svg", "assets/apple-touch-icon.png",
   "memo/", "memo/index.html", "memo/styles.css?v=1", "memo/app.js?v=1", "memo/data/embedded_data.js?v=1"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
